@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Management System - Admin Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes pulse-animation {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes bounce-animation {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        @keyframes shimmer {
+            0% { background-position: -1000px 0; }
+            100% { background-position: 1000px 0; }
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        .animate-pulse-custom {
+            animation: pulse-animation 2s infinite;
+        }
+
+        .animate-bounce-custom {
+            animation: bounce-animation 2s infinite;
+        }
+
+        .room-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .room-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .room-status {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse-animation 2s infinite;
+        }
+
+        .status-available { background-color: #10b981; }
+        .status-occupied { background-color: #ef4444; }
+        .status-reserved { background-color: #f59e0b; }
+        .status-cleaning { background-color: #3b82f6; }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 999;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            max-width: 900px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #2d3748 0%, #1a202c 100%);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            overflow-y: auto;
+            box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .sidebar.hidden {
+            transform: translateX(-100%);
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            color: #cbd5e0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+        }
+
+        .sidebar-item:hover, .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-left-color: #667eea;
+            padding-left: 24px;
+        }
+
+        .sidebar-item i {
+            margin-right: 12px;
+            font-size: 1.2em;
+        }
+
+        .main-content {
+            margin-left: 280px;
+            padding: 30px;
+            min-height: 100vh;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 0.85em;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            border-bottom: 2px solid #e5e7eb;
+            margin-bottom: 20px;
+        }
+
+        .tab-button {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #6b7280;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button.active {
+            color: #667eea;
+        }
+
+        .tab-button.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .input-group input,
+        .input-group select,
+        .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+        }
+
+        .input-group input:focus,
+        .input-group select:focus,
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border-left: 4px solid #10b981;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #7f1d1d;
+            border-left: 4px solid #ef4444;
+        }
+
+        .alert-warning {
+            background: #fef3c7;
+            color: #78350f;
+            border-left: 4px solid #f59e0b;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .badge-green { background: #d1fae5; color: #065f46; }
+        .badge-red { background: #fee2e2; color: #7f1d1d; }
+        .badge-yellow { background: #fef3c7; color: #78350f; }
+        .badge-blue { background: #dbeafe; color: #0c2d6b; }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #2d3748;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.3s ease-out;
+            z-index: 1000;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .room-status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+                transform: none;
+            }
+
+            .sidebar.hidden {
+                transform: none;
+                display: none;
+            }
+
+            .main-content {
+                margin-left: 0;
+                padding: 20px;
+            }
+
+            .rooms-grid {
+                grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            }
+
+            .modal-content {
+                width: 95%;
+            }
+        }
+
+        .guest-info-section {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .info-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-label {
+            font-size: 0.85em;
+            color: #6b7280;
+            margin-bottom: 4px;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: #1f2937;
+            font-size: 1.05em;
+        }
+
+        .order-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #10b981;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+
+        .order-item:hover {
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .hamburger {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5em;
+        }
+
+        @media (max-width: 768px) {
+            .hamburger {
+                display: flex;
+            }
+        }
+
+        .breadcrumb {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+
+        .breadcrumb-item {
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .breadcrumb-item:hover {
+            color: #667eea;
+        }
+
+        .breadcrumb-item.active {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-bottom: 30px;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .table-responsive {
+            overflow-x: auto;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .table td {
+            padding: 15px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .table tbody tr:hover {
+            background: #f9fafb;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <div class="sidebar" id="sidebar">
+        <div class="p-6 border-b border-gray-700">
+            <h1 class="text-white text-2xl font-bold flex items-center gap-3">
+                <i class="fas fa-hotel"></i>
+                <span>HotelPro</span>
+            </h1>
+            <p class="text-gray-400 text-xs mt-2">Management System v1.0</p>
+        </div>
+
+        <nav class="mt-8">
+            <div class="sidebar-item active" onclick="switchPage('dashboard')">
+                <i class="fas fa-chart-line"></i>
+                <span>Dashboard</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('rooms')">
+                <i class="fas fa-door-open"></i>
+                <span>Room Management</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('checkIn')">
+                <i class="fas fa-sign-in-alt"></i>
+                <span>Check In</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('checkOut')">
+                <i class="fas fa-sign-out-alt"></i>
+                <span>Check Out</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('history')">
+                <i class="fas fa-history"></i>
+                <span>History & Records</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('reports')">
+                <i class="fas fa-file-chart-line"></i>
+                <span>Reports</span>
+            </div>
+            <div class="sidebar-item" onclick="switchPage('settings')">
+                <i class="fas fa-cog"></i>
+                <span>Settings</span>
+            </div>
+            <div class="sidebar-item" onclick="logout()">
+                <i class="fas fa-sign-out-alt"></i>
+                <span>Logout</span>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Header with Hamburger Menu -->
+        <div class="header-top">
+            <button class="hamburger" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800" id="pageTitle">Dashboard</h2>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="relative">
+                    <input type="text" placeholder="Search..." class="pl-10 pr-4 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-blue-500" />
+                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                </div>
+                <div class="text-right">
+                    <p class="font-semibold text-gray-800" id="currentUser">Admin User</p>
+                    <p class="text-xs text-gray-500" id="currentDate"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Page -->
+        <div id="dashboard" class="page-content animate-fade-in">
+            <!-- Stats Row -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="stat-card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm">Available Rooms</p>
+                            <h3 class="text-3xl font-bold text-green-600 mt-2" id="availableRoomsCount">0</h3>
+                        </div>
+                        <i class="fas fa-check-circle text-3xl text-green-400 opacity-30"></i>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm">Occupied Rooms</p>
+                            <h3 class="text-3xl font-bold text-red-600 mt-2" id="occupiedRoomsCount">0</h3>
+                        </div>
+                        <i class="fas fa-door-closed text-3xl text-red-400 opacity-30"></i>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm">Total Income</p>
+                            <h3 class="text-3xl font-bold text-blue-600 mt-2" id="totalIncomeCount">$0</h3>
+                        </div>
+                        <i class="fas fa-dollar-sign text-3xl text-blue-400 opacity-30"></i>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500 text-sm">Guests Today</p>
+                            <h3 class="text-3xl font-bold text-purple-600 mt-2" id="guestsTodayCount">0</h3>
+                        </div>
+                        <i class="fas fa-users text-3xl text-purple-400 opacity-30"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="stat-card">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Daily Income</h3>
+                    <div class="chart-container">
+                        <canvas id="dailyIncomeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Room Status Distribution</h3>
+                    <div class="chart-container">
+                        <canvas id="roomStatusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activities -->
+            <div class="stat-card">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">Recent Activities</h3>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Guest Name</th>
+                                <th>Room</th>
+                                <th>Action</th>
+                                <th>Time</th>
+                                <th>Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentActivitiesTable">
+                            <tr>
+                                <td colspan="5" class="text-center text-gray-500 py-8">No recent activities</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Room Management Page -->
+        <div id="rooms" class="page-content animate-fade-in" style="display: none;">
+            <div class="mb-6 flex justify-between items-center">
+                <div class="flex gap-4">
+                    <button class="btn btn-primary" onclick="openRoomModal()">
+                        <i class="fas fa-plus"></i> Add New Room
+                    </button>
+                    <button class="btn btn-secondary" onclick="filterRooms('all')">All</button>
+                    <button class="btn btn-secondary" onclick="filterRooms('available')">Available</button>
+                    <button class="btn btn-secondary" onclick="filterRooms('occupied')">Occupied</button>
+                </div>
+            </div>
+
+            <div class="rooms-grid" id="roomsGrid">
+                <!-- Rooms will be populated here -->
+            </div>
+        </div>
+
+        <!-- Check In Page -->
+        <div id="checkIn" class="page-content animate-fade-in" style="display: none;">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Available Rooms List -->
+                <div class="stat-card lg:col-span-1">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Available Rooms</h3>
+                    <div id="availableRoomsList" class="space-y-2">
+                        <!-- Available rooms will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Check In Form -->
+                <div class="stat-card lg:col-span-2">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Guest Check In</h3>
+                    <form id="checkInForm">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Room Number *</label>
+                                <select id="roomSelect" required>
+                                    <option value="">Select a room</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Room Type</label>
+                                <input type="text" id="roomTypeDisplay" readonly style="background: #f3f4f6; cursor: not-allowed;">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Guest Full Name *</label>
+                                <input type="text" id="guestName" placeholder="Enter guest name" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Phone Number *</label>
+                                <input type="tel" id="guestPhone" placeholder="Enter phone number" required>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Nationality</label>
+                                <input type="text" id="guestNationality" placeholder="Enter nationality">
+                            </div>
+                            <div class="input-group">
+                                <label>ID Type *</label>
+                                <select id="idType" required>
+                                    <option value="">Select ID type</option>
+                                    <option value="passport">Passport</option>
+                                    <option value="national_id">National ID</option>
+                                    <option value="driver_license">Driver License</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>ID Number *</label>
+                                <input type="text" id="idNumber" placeholder="Enter ID number" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Upload ID Document</label>
+                                <input type="file" id="idDocument" accept="image/*,.pdf">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Number of Guests *</label>
+                                <input type="number" id="numGuests" min="1" value="1" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Email</label>
+                                <input type="email" id="guestEmail" placeholder="Enter email">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Check In Date & Time *</label>
+                                <input type="datetime-local" id="checkInDateTime" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Check Out Date & Time *</label>
+                                <input type="datetime-local" id="checkOutDateTime" required>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                            <div class="input-group">
+                                <label>Base Price per Night *</label>
+                                <input type="number" id="basePrice" step="0.01" placeholder="Enter base price" required>
+                            </div>
+                            <div class="input-group">
+                                <label>Discount (%)</label>
+                                <input type="number" id="discount" step="0.01" min="0" max="100" value="0">
+                            </div>
+                            <div class="input-group">
+                                <label>Discount Type</label>
+                                <select id="discountType">
+                                    <option value="percentage">Percentage</option>
+                                    <option value="fixed">Fixed Amount</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-blue-50 p-4 rounded-lg">
+                            <div>
+                                <p class="text-sm text-gray-500">Number of Nights</p>
+                                <p class="text-xl font-bold text-blue-600" id="nightsCount">0</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Final Price per Night</p>
+                                <p class="text-xl font-bold text-blue-600" id="finalNightPrice">$0</p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Total Stay Price</p>
+                                <p class="text-xl font-bold text-green-600" id="totalStayPrice">$0</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button type="submit" class="btn btn-success flex-1">
+                                <i class="fas fa-check"></i> Check In Guest
+                            </button>
+                            <button type="reset" class="btn btn-secondary flex-1">
+                                <i class="fas fa-redo"></i> Reset
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Check Out Page -->
+        <div id="checkOut" class="page-content animate-fade-in" style="display: none;">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Occupied Rooms List -->
+                <div class="stat-card lg:col-span-1">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Occupied Rooms</h3>
+                    <div id="occupiedRoomsList" class="space-y-2">
+                        <!-- Occupied rooms will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Check Out Form -->
+                <div class="stat-card lg:col-span-2">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Guest Check Out & Invoice</h3>
+                    <div id="checkOutContent">
+                        <p class="text-gray-500 text-center py-8">Select a room to proceed with checkout</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History & Records Page -->
+        <div id="history" class="page-content animate-fade-in" style="display: none;">
+            <div class="stat-card mb-6">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">Search History</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <input type="text" id="searchName" placeholder="Search by guest name" class="input-group">
+                    <input type="text" id="searchID" placeholder="Search by ID/Passport" class="input-group">
+                    <button class="btn btn-primary" onclick="searchHistory()">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">Guest Records</h3>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Guest Name</th>
+                                <th>Room</th>
+                                <th>Check In</th>
+                                <th>Check Out</th>
+                                <th>Total Amount</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTable">
+                            <tr>
+                                <td colspan="6" class="text-center text-gray-500 py-8">No records found</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reports Page -->
+        <div id="reports" class="page-content animate-fade-in" style="display: none;">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Reports & Export</h2>
+                <div class="flex gap-2">
+                    <button onclick="exportData('daily')" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-download"></i> Daily
+                    </button>
+                    <button onclick="exportData('weekly')" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-download"></i> Weekly
+                    </button>
+                    <button onclick="exportData('monthly')" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-download"></i> Monthly
+                    </button>
+                    <button onclick="exportData('yearly')" class="btn btn-secondary btn-sm">
+                        <i class="fas fa-download"></i> Yearly
+                    </button>
+                    <button onclick="exportAllData()" class="btn btn-success btn-sm">
+                        <i class="fas fa-download"></i> Export All
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="stat-card">
+                    <p class="text-gray-500 text-sm">Total Revenue</p>
+                    <h3 class="text-3xl font-bold text-green-600 mt-2" id="totalRevenueReport">$0</h3>
+                </div>
+                <div class="stat-card">
+                    <p class="text-gray-500 text-sm">Total Guests</p>
+                    <h3 class="text-3xl font-bold text-blue-600 mt-2" id="totalGuestsReport">0</h3>
+                </div>
+                <div class="stat-card">
+                    <p class="text-gray-500 text-sm">Occupancy Rate</p>
+                    <h3 class="text-3xl font-bold text-purple-600 mt-2" id="occupancyRateReport">0%</h3>
+                </div>
+                <div class="stat-card">
+                    <p class="text-gray-500 text-sm">Avg Room Price</p>
+                    <h3 class="text-3xl font-bold text-yellow-600 mt-2" id="avgRoomPriceReport">$0</h3>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <div class="stat-card">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Monthly Revenue</h3>
+                    <div class="chart-container">
+                        <canvas id="monthlyRevenueChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Top Rooms by Revenue</h3>
+                    <div class="chart-container">
+                        <canvas id="topRoomsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <h3 class="text-lg font-bold mb-4 text-gray-800">Room History Report</h3>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Room</th>
+                                <th>Type</th>
+                                <th>Last Guest</th>
+                                <th>Stays</th>
+                                <th>Total Revenue</th>
+                                <th>Avg Rating</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roomReportTable">
+                            <tr>
+                                <td colspan="6" class="text-center text-gray-500 py-8">No data available</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div id="settings" class="page-content animate-fade-in" style="display: none;">
+            <div class="max-w-2xl">
+                <div class="stat-card mb-6">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Hotel Settings</h3>
+                    <div class="input-group">
+                        <label>Hotel Name</label>
+                        <input type="text" id="hotelName" placeholder="Enter hotel name" value="My Hotel">
+                    </div>
+                    <div class="input-group">
+                        <label>Currency</label>
+                        <select id="currency">
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                            <option value="GBP">GBP (£)</option>
+                            <option value="EGP">EGP (ج.م)</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Tax Rate (%)</label>
+                        <input type="number" id="taxRate" step="0.01" min="0" max="100" value="0">
+                    </div>
+                </div>
+
+                <div class="stat-card mb-6">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Room Configuration</h3>
+                    <div class="input-group">
+                        <label>Total Rooms</label>
+                        <input type="number" id="totalRooms" min="1" value="20">
+                    </div>
+                    <div class="input-group">
+                        <label>Default Room Types</label>
+                        <textarea id="roomTypes" rows="4" placeholder="Enter room types (one per line)">Single
+Double
+Suite
+Deluxe</textarea>
+                    </div>
+                </div>
+
+                <div class="stat-card mb-6">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">Service Items</h3>
+                    <div id="serviceItems" class="mb-4">
+                        <!-- Service items will be populated here -->
+                    </div>
+                    <button class="btn btn-primary" onclick="addServiceItem()">
+                        <i class="fas fa-plus"></i> Add Service Item
+                    </button>
+                </div>
+
+                <div class="flex gap-4">
+                    <button class="btn btn-success" onclick="saveSettings()">
+                        <i class="fas fa-save"></i> Save Settings
+                    </button>
+                    <button class="btn btn-secondary" onclick="exportData()">
+                        <i class="fas fa-download"></i> Export Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Room Modal -->
+    <div class="modal-overlay" id="roomModal">
+        <div class="modal-content p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Add/Edit Room</h2>
+                <button onclick="closeModal('roomModal')" class="text-2xl text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="roomForm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="input-group">
+                        <label>Room Number *</label>
+                        <input type="text" id="roomNumber" placeholder="e.g., 101" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Room Type *</label>
+                        <select id="roomType" required>
+                            <option value="">Select room type</option>
+                            <option value="single">Single</option>
+                            <option value="double">Double</option>
+                            <option value="suite">Suite</option>
+                            <option value="deluxe">Deluxe</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="input-group">
+                        <label>Price per Night *</label>
+                        <input type="number" id="roomPrice" step="0.01" placeholder="0.00" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Capacity</label>
+                        <input type="number" id="roomCapacity" min="1" value="1">
+                    </div>
+                    <div class="input-group">
+                        <label>Floor</label>
+                        <input type="number" id="roomFloor" min="1" value="1">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Description</label>
+                    <textarea id="roomDescription" rows="3" placeholder="Enter room description"></textarea>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="submit" class="btn btn-success flex-1">
+                        <i class="fas fa-save"></i> Save Room
+                    </button>
+                    <button type="button" class="btn btn-secondary flex-1" onclick="closeModal('roomModal')">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Order Modal -->
+    <div class="modal-overlay" id="orderModal">
+        <div class="modal-content p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Add Order/Extra Service</h2>
+                <button onclick="closeModal('orderModal')" class="text-2xl text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="orderForm">
+                <div class="input-group">
+                    <label>Service Item *</label>
+                    <select id="orderItem" required>
+                        <option value="">Select service item</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="input-group">
+                        <label>Quantity *</label>
+                        <input type="number" id="orderQuantity" min="1" value="1" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Unit Price *</label>
+                        <input type="number" id="orderPrice" step="0.01" placeholder="0.00" required>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Notes</label>
+                    <textarea id="orderNotes" rows="3" placeholder="Add any special notes"></textarea>
+                </div>
+
+                <div class="flex gap-4">
+                    <button type="submit" class="btn btn-success flex-1">
+                        <i class="fas fa-plus"></i> Add Order
+                    </button>
+                    <button type="button" class="btn btn-secondary flex-1" onclick="closeModal('orderModal')">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Price History Modal -->
+    <div class="modal-overlay" id="priceHistoryModal">
+        <div class="modal-content p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-800">Price Change History</h2>
+                <button onclick="closeModal('priceHistoryModal')" class="text-2xl text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Changed By</th>
+                            <th>Old Price</th>
+                            <th>New Price</th>
+                            <th>Change Date</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="priceHistoryTable">
+                        <tr>
+                            <td colspan="5" class="text-center text-gray-500 py-8">No price changes</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
